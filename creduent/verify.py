@@ -5,7 +5,10 @@ import base64
 import argparse
 from datetime import datetime, timezone
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Literal, Optional
+
+AgentProtocol = Literal["mcp", "a2a", "openapi", "grpc", "ws"]
+VALID_AGENT_PROTOCOLS = ("mcp", "a2a", "openapi", "grpc", "ws")
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from cryptography.exceptions import InvalidSignature
 
@@ -34,6 +37,7 @@ class VerifyResult:
     endpoint: str  # The service endpoint URL of the agent.
     capabilities: List[str]  # The list of capabilities advertised by the agent.
     dnssec_verified: bool = False  # Whether the target domain has valid DNSSEC RRSIG verification.
+    protocol: Optional[AgentProtocol] = None  # Optional transport protocol hint (mcp, a2a, openapi, grpc, ws).
     error: Optional[str] = None  # Error message description if valid is False.
 
 
@@ -321,6 +325,18 @@ def verify(target: str | dict, use_cache: bool = True) -> VerifyResult:
             error=f"Invalid owner scheme: '{owner}'. Owner must start with 'mailto:' or 'https://'",
         )
 
+    protocol = doc.get("protocol")
+    if protocol is not None:
+        if not isinstance(protocol, str) or protocol not in VALID_AGENT_PROTOCOLS:
+            return VerifyResult(
+                valid=False,
+                agent_id=agent_id,
+                public_key="",
+                endpoint=endpoint,
+                capabilities=capabilities,
+                error=f"Invalid protocol: '{protocol}'. Must be one of: {', '.join(VALID_AGENT_PROTOCOLS)}",
+            )
+
     if isinstance(target, str) and (target.startswith("creduent://") or target.startswith("agent://")):
         if agent_id != target:
             return VerifyResult(
@@ -441,6 +457,7 @@ def verify(target: str | dict, use_cache: bool = True) -> VerifyResult:
                 endpoint=endpoint,
                 capabilities=capabilities,
                 dnssec_verified=dnssec_ok,
+                protocol=protocol,
                 error=None,
             )
 

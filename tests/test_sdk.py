@@ -627,6 +627,42 @@ class TestCreduentSDK(unittest.TestCase):
             ],
         )
 
+    def test_verify_accepts_valid_protocol_hint(self):
+        priv, pub = generate_keys()
+        signed = sign(
+            {
+                "version": "1.0",
+                "agent_id": "creduent://example/mcp-bot",
+                "owner": "mailto:admin@example.com",
+                "public_key": pub,
+                "endpoint": "https://example.com",
+                "capabilities": ["verify"],
+                "protocol": "mcp",
+            },
+            priv,
+        )
+        res = verify(signed, use_cache=False)
+        self.assertTrue(res.valid)
+        self.assertEqual(res.protocol, "mcp")
+
+    def test_verify_rejects_invalid_protocol_hint(self):
+        priv, pub = generate_keys()
+        signed = sign(
+            {
+                "version": "1.0",
+                "agent_id": "creduent://example/bad-proto",
+                "owner": "mailto:admin@example.com",
+                "public_key": pub,
+                "endpoint": "https://example.com",
+                "capabilities": ["verify"],
+                "protocol": "ftp",
+            },
+            priv,
+        )
+        res = verify(signed, use_cache=False)
+        self.assertFalse(res.valid)
+        self.assertIn("Invalid protocol", res.error or "")
+
 
 if __name__ == "__main__":
     unittest.main()
